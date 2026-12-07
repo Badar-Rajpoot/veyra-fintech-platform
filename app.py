@@ -21,79 +21,21 @@ st.set_page_config(
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap');
-
-:root {
-    --violet: #8372B8;
-    --mint: #A6C9B6;
-    --peach: #E9BBA9;
-    --blue: #A9C7DF;
-}
-
-.stApp {
-    font-family: 'DM Sans', sans-serif;
-}
-
-h1, h2, h3 {
-    font-family: 'DM Sans', sans-serif;
-    letter-spacing: -1px;
-}
-
-.hero-title {
-    font-family: 'Playfair Display', serif;
-    font-size: clamp(42px, 6vw, 76px);
-    line-height: 1.08;
-    text-align: center;
-    background: linear-gradient(100deg, #8372B8, #C58EAA, #78AFA0);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    padding: 18px 0;
-}
-
-.hero-subtitle {
-    text-align: center;
-    font-size: 17px;
-    opacity: 0.75;
-    margin-bottom: 30px;
-}
-
-.metric-panel {
-    padding: 22px;
-    border-radius: 18px;
-    background: linear-gradient(135deg,
-        rgba(131,114,184,0.13),
-        rgba(166,201,182,0.13));
-    border: 1px solid rgba(131,114,184,0.18);
-}
-
-.section-label {
-    color: #9585C4;
-    font-weight: 700;
-    letter-spacing: 2px;
-    font-size: 12px;
-    text-transform: uppercase;
-}
-
-.stButton > button {
-    border-radius: 12px;
-    border: 0;
-    font-weight: 700;
-    transition: all .25s ease;
-}
-
-.stButton > button:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 7px 20px rgba(131,114,184,.2);
-}
-
-[data-testid="stSidebar"] {
-    border-right: 1px solid rgba(131,114,184,.2);
-}
-
-div[data-testid="stMetric"] {
-    background: rgba(131,114,184,.08);
-    padding: 16px;
-    border-radius: 14px;
-}
+.stApp {font-family:'DM Sans',sans-serif;}
+h1,h2,h3,h4 {font-family:'DM Sans',sans-serif;letter-spacing:-.6px;}
+p,li,label,.stMarkdown,[data-testid="stCaptionContainer"] {font-size:1.02rem;line-height:1.65;}
+.hero-title {font-family:'Playfair Display',serif;font-size:clamp(44px,6vw,78px);line-height:1.08;text-align:center;background:linear-gradient(100deg,#8372B8,#C58EAA,#78AFA0);-webkit-background-clip:text;-webkit-text-fill-color:transparent;padding:18px 0;}
+.hero-subtitle {text-align:center;font-size:19px;line-height:1.6;opacity:.82;margin:0 auto 30px;max-width:850px;}
+.metric-panel {padding:22px;border-radius:18px;background:linear-gradient(135deg,rgba(131,114,184,.13),rgba(166,201,182,.13));border:1px solid rgba(131,114,184,.18);}
+.section-label {color:#9585C4;font-weight:800;letter-spacing:2px;font-size:13px;text-transform:uppercase;}
+.stButton>button {border-radius:12px;min-height:44px;font-size:1rem;font-weight:700;transition:all .25s ease;}
+.stButton>button:hover {transform:translateY(-2px);box-shadow:0 7px 20px rgba(131,114,184,.2);}
+[data-testid="stSidebar"] {border-right:1px solid rgba(131,114,184,.2);}
+div[data-testid="stMetric"] {padding:17px;border-radius:14px;}
+div[data-testid="stMetricValue"] {font-size:1.8rem;font-weight:750;}
+div[data-testid="stMetricLabel"] {font-size:.98rem;font-weight:600;}
+.stTextInput input,.stNumberInput input,.stSelectbox div {font-size:1rem;}
+div[data-testid="stExpander"] {border-radius:12px;}
 </style>
 """, unsafe_allow_html=True)
 
@@ -141,33 +83,46 @@ with st.sidebar:
     st.divider()
 
     st.session_state.theme = st.selectbox(
-        "Appearance",
+        "Theme",
         ["Light", "Dark"],
         index=0 if st.session_state.theme == "Light" else 1
     )
 
-    st.caption("An educational fintech prototype")
+    st.caption("SMARTER FINANCIAL CONNECTIONS")
     st.caption("© 2026 VEYRA")
 
-# ---------------- DARK MODE -----------------------
-
+# ---------------- THEME PALETTES --------------------
 if st.session_state.theme == "Dark":
-    st.markdown("""
+    theme_css = """
     <style>
-    .stApp {
-        background: #211D2C;
-        color: #F1ECF7;
-    }
-    [data-testid="stSidebar"] {
-        background: #292336;
-    }
-    .metric-panel {
-        background: linear-gradient(135deg,
-            rgba(131,114,184,.22),
-            rgba(166,201,182,.13));
-    }
-    </style>
-    """, unsafe_allow_html=True)
+    .stApp{background:#211D2C;color:#F1ECF7}
+    [data-testid="stSidebar"]{background:#292336}
+    [data-testid="stHeader"]{background:rgba(33,29,44,.92)}
+    .stApp,.stApp p,.stApp label,.stApp span,.stApp li,[data-testid="stMarkdownContainer"]{color:#F1ECF7}
+    [data-testid="stCaptionContainer"]{color:#C7BDD5}
+    div[data-testid="stMetric"]{background:#302A3D;border:1px solid #443957}
+    div[data-testid="stMetricLabel"]{color:#D0C5DE}
+    div[data-testid="stMetricValue"]{color:#F5EFFB}
+    .stTextInput input,.stNumberInput input,[data-baseweb="select"]>div{background:#302A3D;color:#F1ECF7}
+    div[data-testid="stExpander"]{background:#2B2538;border-color:#514565}
+    .metric-panel{background:linear-gradient(135deg,rgba(131,114,184,.25),rgba(166,201,182,.14))}
+    </style>"""
+else:
+    theme_css = """
+    <style>
+    .stApp{background:#F4F1F8;color:#352D43}
+    [data-testid="stSidebar"]{background:#EAE4F1}
+    [data-testid="stHeader"]{background:rgba(244,241,248,.92)}
+    .stApp,.stApp p,.stApp label,.stApp span,.stApp li,[data-testid="stMarkdownContainer"]{color:#352D43}
+    [data-testid="stCaptionContainer"]{color:#716780}
+    div[data-testid="stMetric"]{background:#FFFFFF;border:1px solid #E2DAEB}
+    div[data-testid="stMetricLabel"]{color:#716780}
+    div[data-testid="stMetricValue"]{color:#352D43}
+    .stTextInput input,.stNumberInput input,[data-baseweb="select"]>div{background:#FFFFFF;color:#352D43}
+    div[data-testid="stExpander"]{background:#FFFFFF;border-color:#E2DAEB}
+    .metric-panel{background:linear-gradient(135deg,rgba(131,114,184,.12),rgba(166,201,182,.15))}
+    </style>"""
+st.markdown(theme_css, unsafe_allow_html=True)
 
 # ---------------- HELPER FUNCTIONS ----------------
 
@@ -221,11 +176,11 @@ if page == "Home":
 
     with col2:
         st.markdown("### ◈ Invest")
-        st.write("Explore simulated lending opportunities.")
+        st.write("Explore businesses seeking financing and review their funding needs.")
 
     with col3:
         st.markdown("### ✦ Understand")
-        st.write("Explore data-driven credit risk assessment.")
+        st.write("Understand borrower profiles through credit risk analysis.")
 
     st.divider()
 
@@ -243,7 +198,7 @@ if page == "Home":
 
     c1.metric("Applications", total_applications)
     c2.metric("Funding requested", money(total_requested))
-    c3.metric("Simulated investments", money(total_invested))
+    c3.metric("Funds allocated", money(total_invested))
 
     st.divider()
 
@@ -252,19 +207,19 @@ if page == "Home":
     st.markdown("""
     **01 — Apply:** A business submits its funding requirements.
 
-    **02 — Assess:** Credit Intelligence estimates default risk
+    **02 — Assess:** Credit Intelligence assesses default risk
     using a trained machine-learning model.
 
-    **03 — Connect:** Eligible opportunities appear in the
-    simulated lending marketplace.
+    **03 — Connect:** Businesses seeking funding appear in the
+    Marketplace for lenders to review.
 
-    **04 — Track:** Lenders can monitor simulated allocations
-    and repayment scenarios.
+    **04 — Track:** Lenders follow their allocations and repayment
+    scenarios through the Portfolio.
     """)
 
     st.info(
-        "VEYRA is an educational prototype. All lending, "
-        "investment and repayment activity is simulated."
+        "Start with a business application, review its credit profile, explore "
+        "the Marketplace and track allocations in your Portfolio."
     )
 
 # ==================================================
@@ -274,17 +229,17 @@ if page == "Home":
 elif page == "Borrow":
 
     heading(
-        "BORROWER SPACE",
+        "BUSINESS FINANCING",
         "Give your business room to grow.",
-        "Submit a fictional business application for the prototype."
+        "Share your business details and financing requirements to begin your application."
     )
 
     if model_bundle is None:
         st.error("Credit model file is missing. Check your GitHub repository.")
     else:
-        st.caption(
-            "The experimental credit model uses historical consumer-credit "
-            "features. It has not been validated for Pakistani businesses."
+        st.info(
+            "Complete the business details, add the credit profile, then select "
+            "Assess application. Your results will appear below the form."
         )
 
         with st.form("borrower_form"):
@@ -334,12 +289,11 @@ elif page == "Borrow":
             )
 
             st.divider()
-            st.subheader("Experimental model inputs")
+            st.subheader("Credit profile")
 
             st.caption(
-                "These fields correspond to the historical German "
-                "Credit dataset, not verified Pakistani SME information. "
-                "Use fictional values only."
+                "Provide the applicant's credit-history details. Use consistent "
+                "information across the form and check each field's help text."
             )
 
             col1, col2 = st.columns(2)
@@ -351,7 +305,7 @@ elif page == "Borrow":
                 )
 
                 duration = st.number_input(
-                    "Historical credit duration (months)",
+                    "Previous credit duration (months)",
                     4, 72, 12
                 )
 
@@ -367,7 +321,7 @@ elif page == "Borrow":
                 )
 
                 purpose = st.selectbox(
-                    "Historical credit purpose",
+                    "Previous credit purpose",
                     [
                         "radio/tv", "education", "furniture/equipment",
                         "new car", "used car", "domestic appliance",
@@ -377,7 +331,7 @@ elif page == "Borrow":
                 )
 
                 credit_amount = st.number_input(
-                    "Historical dataset credit amount (dataset units)",
+                    "Previous credit amount",
                     250, 20000, 3000
                 )
 
@@ -395,7 +349,7 @@ elif page == "Borrow":
                 )
 
                 installment_commitment = st.selectbox(
-                    "Installment commitment (1–4)",
+                    "Monthly instalment level (1–4)",
                     [1, 2, 3, 4]
                 )
 
@@ -414,7 +368,7 @@ elif page == "Borrow":
 
             with col2:
                 residence_since = st.selectbox(
-                    "Years at current residence (category)",
+                    "Years at current residence",
                     [1, 2, 3, 4]
                 )
 
@@ -426,7 +380,7 @@ elif page == "Borrow":
                     ]
                 )
 
-                age = st.number_input("Age (fictional)", 18, 100, 30)
+                age = st.number_input("Applicant age", 18, 100, 30)
 
                 other_payment_plans = st.selectbox(
                     "Other payment plans",
@@ -475,7 +429,7 @@ elif page == "Borrow":
         if submitted:
 
             if not business_name.strip():
-                st.error("Please enter a fictional business name.")
+                st.error("Please enter a business name.")
 
             elif monthly_expenses + existing_debt > monthly_revenue:
                 st.error(
@@ -555,7 +509,7 @@ elif page == "Borrow":
         c1, c2, c3 = st.columns(3)
 
         c1.metric(
-            "Estimated default probability",
+            "Default probability",
             f"{result['pd']:.1%}"
         )
 
@@ -566,9 +520,9 @@ elif page == "Borrow":
             money(result["cash_flow"])
         )
 
-        st.warning(
-            "This is an experimental model estimate, not an "
-            "approval, rejection or verified credit decision."
+        st.caption(
+            "This assessment supports review of the application. It does not by itself "
+            "approve or decline a financing request."
         )
 
 # ==================================================
@@ -580,13 +534,17 @@ elif page == "Credit Intelligence":
     heading(
         "VEYRA INTELLIGENCE",
         "Understand risk. See beyond numbers.",
-        "An experimental machine-learning credit assessment."
+        "A structured view of borrower risk and credit profiles."
     )
 
     if model_bundle is None:
         st.error("The trained credit model could not be found.")
     else:
-        st.success("Trained VEYRA credit model loaded successfully.")
+        st.success("Credit assessment system is ready.")
+        st.info(
+            "Use this section to understand the risk grades, review the latest "
+            "application assessment and see how the classification threshold works."
+        )
 
         st.metric(
             "Decision threshold",
@@ -597,7 +555,7 @@ elif page == "Credit Intelligence":
 
         grades = pd.DataFrame({
             "Grade": ["A", "B", "C", "D", "E"],
-            "Illustrative default probability": [
+            "Default probability range": [
                 "0–3%", "3–7%", "7–15%", "15–25%", "Above 25%"
             ],
             "Interpretation": [
@@ -613,17 +571,17 @@ elif page == "Credit Intelligence":
             result = st.session_state.latest_assessment
 
             st.divider()
-            st.subheader("Latest borrower assessment")
+            st.subheader("Latest application assessment")
 
             st.write("Business:", result["business"])
-            st.write("Estimated probability:", f"{result['pd']:.2%}")
-            st.write("Illustrative grade:", result["grade"])
+            st.write("Default probability:", f"{result['pd']:.2%}")
+            st.write("Risk grade:", result["grade"])
 
             st.progress(result["pd"])
 
             st.caption(
-                "The grade bands are illustrative and separate from "
-                "the model's 0.40 classification threshold."
+                "Risk grades group the probability into categories. They are separate "
+                "from the model's 40% classification threshold."
             )
         else:
             st.info(
@@ -632,15 +590,19 @@ elif page == "Credit Intelligence":
             )
 
         st.divider()
-        st.subheader("Model limitations")
-
-        st.write("""
-        - The training data contains 1,000 historical consumer-credit records.
-        - It does not represent a verified Pakistani SME lending population.
-        - The probability estimate is experimental.
-        - Real credit decisions require broader validation, fairness testing,
-          human review and appropriate regulatory compliance.
-        """)
+        with st.expander("Credit model methodology and important information"):
+            st.write(
+                "VEYRA's current model was trained on 1,000 historical consumer-credit "
+                "records. The dataset is not a verified sample of Pakistani SMEs, so "
+                "its probability outputs should not be treated as validated predictions "
+                "for Pakistani businesses. A production credit system would require "
+                "local data validation, fairness testing, human review and applicable "
+                "regulatory approvals."
+            )
+            st.caption(
+                "The risk-grade bands group the probability into categories. They are "
+                "separate from the model's 40% classification threshold."
+            )
 
 # ==================================================
 # PAGE 4 — MARKETPLACE
@@ -651,14 +613,19 @@ elif page == "Marketplace":
     heading(
         "LENDING MARKETPLACE",
         "Discover funding opportunities.",
-        "Fictional listings for demonstration purposes."
+        "Review business financing requests and allocate funds to opportunities."
+    )
+
+    st.info(
+        "How it works: review each business, check its funding request and risk grade, "
+        "then enter an allocation amount. Your allocation is added to your Portfolio."
     )
 
     if not st.session_state.applications:
 
         st.info(
-            "There are no borrower applications yet. "
-            "Create one in the Borrow section."
+            "No business listings are available yet. Submit a financing application "
+            "in Business Financing to create the first listing."
         )
 
     else:
@@ -688,17 +655,17 @@ elif page == "Marketplace":
 
             with col3:
                 st.metric(
-                    "Estimated default risk",
+                    "Default probability",
                     f"{application['pd']:.1%}"
                 )
 
                 if application["grade"] == "E":
-                    st.error("High-risk review")
+                    st.error("Further review required")
                 else:
-                    st.info("Eligible for demo listing")
+                    st.info("Eligible for marketplace review")
 
                     investment = st.number_input(
-                        "Simulated allocation (Rs.)",
+                        "Allocation amount (Rs.)",
                         min_value=1000,
                         max_value=int(application["amount"]),
                         value=min(10000, int(application["amount"])),
@@ -707,7 +674,7 @@ elif page == "Marketplace":
                     )
 
                     if st.button(
-                        "Simulate investment",
+                        "Allocate funds",
                         key=f"invest_{index}"
                     ):
 
@@ -726,11 +693,9 @@ elif page == "Marketplace":
                                 "grade": application["grade"]
                             })
 
-                            st.success("Simulated allocation recorded.")
+                            st.success("Allocation recorded in your Portfolio.")
 
-    st.caption(
-        "No actual lending, investment or money transfer takes place."
-    )
+
 
 # ==================================================
 # PAGE 5 — PORTFOLIO
@@ -739,9 +704,14 @@ elif page == "Marketplace":
 elif page == "Portfolio":
 
     heading(
-        "INVESTOR SPACE",
+        "MY PORTFOLIO",
         "Your portfolio, at a glance.",
-        "Track fictional lending allocations."
+        "Review your allocations, supported businesses and repayment scenarios."
+    )
+
+    st.info(
+        "Your Portfolio brings your recorded allocations together. Review how much "
+        "you have allocated, which businesses you support and the repayment calculator."
     )
 
     investments = st.session_state.investments
@@ -753,9 +723,9 @@ elif page == "Portfolio":
     c1, c2, c3 = st.columns(3)
 
     c1.metric("Total allocated", money(total_invested))
-    c2.metric("Number of allocations", len(investments))
+    c2.metric("Allocations made", len(investments))
     c3.metric(
-        "Unique businesses",
+        "Businesses supported",
         len(set(i["business"] for i in investments))
     )
 
@@ -765,19 +735,19 @@ elif page == "Portfolio":
 
         portfolio_df = pd.DataFrame(investments)
 
-        st.subheader("Allocation breakdown")
+        st.subheader("Portfolio distribution")
 
         fig = px.pie(
             portfolio_df,
             values="amount",
             names="business",
             hole=0.55,
-            title="Investment distribution"
+            title="Allocation distribution"
         )
 
         st.plotly_chart(fig, use_container_width=True)
 
-        st.subheader("Your investments")
+        st.subheader("Your allocations")
 
         st.dataframe(
             portfolio_df,
@@ -788,21 +758,21 @@ elif page == "Portfolio":
     else:
         st.info(
             "Your portfolio is currently empty. "
-            "Explore the Marketplace to simulate an allocation."
+            "Visit the Marketplace, choose a business listing and record an allocation to see it appear here."
         )
 
     st.divider()
-    st.subheader("Illustrative repayment scenario")
+    st.subheader("Repayment calculator")
 
     principal = st.number_input(
-        "Example investment amount (Rs.)",
+        "Financing amount (Rs.)",
         min_value=1000,
         value=20000,
         step=1000
     )
 
     annual_rate = st.slider(
-        "Illustrative annual interest rate (%)",
+        "Annual interest rate (%)",
         5.0, 30.0, 15.0
     )
 
@@ -822,11 +792,10 @@ elif page == "Portfolio":
     else:
         payment = principal / months
 
-    st.metric("Estimated monthly repayment", money(payment))
+    st.metric("Monthly repayment", money(payment))
 
     st.caption(
-        "This is a simplified amortizing-loan illustration, "
-        "not a promised return or actual repayment schedule."
+        "Calculated using fixed monthly instalments. Actual financing terms may differ."
     )
 
 # ==================================================
@@ -838,7 +807,12 @@ elif page == "Analytics":
     heading(
         "PLATFORM ANALYTICS",
         "The numbers behind the network.",
-        "Illustrative platform financial performance."
+        "Monitor financing activity, allocations and platform revenue."
+    )
+
+    st.info(
+        "Analytics summarizes the financing requests and allocations recorded in "
+        "VEYRA, then calculates platform fee revenue using the selected fee rate."
     )
 
     applications = st.session_state.applications
@@ -848,7 +822,7 @@ elif page == "Analytics":
     invested = sum(i["amount"] for i in investments)
 
     fee_rate = st.slider(
-        "Illustrative origination fee (%)",
+        "Origination fee (%)",
         0.0, 5.0, 2.0
     )
 
@@ -858,11 +832,11 @@ elif page == "Analytics":
 
     c1.metric("Total requested", money(requested))
     c2.metric("Total allocated", money(invested))
-    c3.metric("Illustrative fee revenue", money(gross_revenue))
+    c3.metric("Origination fee revenue", money(gross_revenue))
 
     st.divider()
 
-    st.subheader("Platform funding overview")
+    st.subheader("Funding summary")
 
     chart_data = pd.DataFrame({
         "Category": ["Funding requested", "Funding allocated"],
@@ -882,18 +856,20 @@ elif page == "Analytics":
     st.subheader("Revenue model")
 
     st.write("""
-    VEYRA's proposed revenue model includes:
+    VEYRA's revenue model can include:
 
-    - Origination fees charged on successfully funded loans.
-    - Servicing fees for loan administration.
-    - Potential additional platform services.
-
-    The fee shown above is a simulation. Gross fee revenue is not
-    the same as net profit.
+    - **Origination fees:** charged when financing is successfully arranged.
+    - **Servicing fees:** charged for administering financing and repayments.
+    - **Platform services:** additional tools and services for businesses and lenders.
     """)
 
     st.caption(
-        "Figures update using simulated activity during this session."
+        "The revenue figure is calculated from recorded allocations and the selected "
+        "origination fee. Gross revenue is not the same as net profit."
+    )
+
+    st.caption(
+        "Figures update as activity is recorded during your session."
     )
 
 # ---------------- FOOTER ---------------------------
@@ -905,9 +881,11 @@ st.markdown(
     unsafe_allow_html=True
 )
 
-st.caption(
-    "Educational prototype only. No real funds, identity verification, "
-    "credit approvals or financial services are provided. "
-    "Not financial advice."
-)
-
+with st.expander("Platform information"):
+    st.caption(
+        "VEYRA is currently in product validation. Actions recorded in this app do not "
+        "move real money, verify identity or create legally binding financing agreements. "
+        "The current credit model uses historical consumer-credit data and has not been "
+        "validated for Pakistani SMEs. A real-world launch would require local validation, "
+        "operational controls and regulatory authorization."
+    )
