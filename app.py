@@ -7,6 +7,12 @@ from uuid import uuid4
 import json
 from datetime import datetime
 
+# VEYRA indicative pricing benchmark (SBP KIBOR offer rate snapshot)
+KIBOR_1Y_OFFER = 12.95
+KIBOR_REFERENCE_DATE = "16 December 2026"
+RISK_PREMIUMS = {"A": 3.0, "B": 4.0, "C": 5.0, "D": 7.0, "E": 9.0}
+REPAYMENT_TERMS = [3, 6, 12, 18, 24, 36]
+
 # --------------------------------------------------
 # VEYRA — P2P FINANCING PLATFORM
 # --------------------------------------------------
@@ -65,6 +71,10 @@ if "role" not in st.session_state:
     st.session_state.role = "Borrower"
 if "lender_name" not in st.session_state:
     st.session_state.lender_name = "Lender"
+if "lender_id" not in st.session_state:
+    st.session_state.lender_id = "LENDER-001"
+if "borrower_id" not in st.session_state:
+    st.session_state.borrower_id = "BORROWER-001"
 if "latest_assessment" not in st.session_state:
     st.session_state.latest_assessment = None
 if "resume_application_id" not in st.session_state:
@@ -101,19 +111,34 @@ if st.session_state.theme == "Dark":
 else:
     theme_css = """
     <style>
-    .stApp{background:#F4F1F8;color:#352D43}
+    /* LIGHT THEME ONLY: enforce readable dark text on pale surfaces. */
+    .stApp{background:#F4F1F8;color:#30283D}
     [data-testid="stSidebar"]{background:#EAE4F1}
-    [data-testid="stHeader"]{background:rgba(244,241,248,.92)}
-    .stApp,.stApp p,.stApp label,.stApp span,.stApp li,[data-testid="stMarkdownContainer"]{color:#352D43}
-    [data-testid="stCaptionContainer"]{color:#716780}
+    [data-testid="stHeader"]{background:rgba(244,241,248,.96)}
+    .stApp,.stApp p,.stApp label,.stApp span,.stApp li,.stApp small,
+    [data-testid="stMarkdownContainer"], [data-testid="stMarkdownContainer"] *,
+    [data-testid="stWidgetLabel"], [data-testid="stWidgetLabel"] *,
+    [data-testid="stRadio"] label, [data-testid="stCheckbox"] label,
+    [data-testid="stExpander"] summary, [data-testid="stExpander"] summary *,
+    [data-testid="stTabs"] button, [data-testid="stTable"] *,
+    [data-testid="stDataFrame"] *, .stSelectbox label, .stTextInput label,
+    .stNumberInput label, .stSlider label, .stDateInput label {color:#30283D!important}
+    [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] *{color:#62586F!important}
     div[data-testid="stMetric"]{background:#FFFFFF;border:1px solid #E2DAEB}
-    div[data-testid="stMetricLabel"]{color:#716780}
-    div[data-testid="stMetricValue"]{color:#352D43}
-    .stTextInput input,.stNumberInput input,[data-baseweb="select"]>div{background:#FFFFFF;color:#352D43}
+    div[data-testid="stMetricLabel"],div[data-testid="stMetricLabel"] *{color:#62586F!important}
+    div[data-testid="stMetricValue"],div[data-testid="stMetricValue"] *{color:#30283D!important}
+    .stTextInput input,.stNumberInput input,.stTextArea textarea,
+    [data-baseweb="select"]>div,[data-baseweb="input"]>div,
+    [data-baseweb="textarea"]>div{background:#FFFFFF!important;color:#30283D!important;-webkit-text-fill-color:#30283D!important}
+    .stTextInput input::placeholder,.stNumberInput input::placeholder,
+    .stTextArea textarea::placeholder{color:#776D82!important;opacity:1!important}
     div[data-testid="stExpander"]{background:#FFFFFF;border-color:#E2DAEB}
-    [data-baseweb="popover"],[role="listbox"]{background:#FFFFFF!important;color:#352D43!important}
-    [role="option"], [data-baseweb="menu"] li{color:#352D43!important}
+    [data-baseweb="popover"],[role="listbox"],[data-baseweb="menu"]{background:#FFFFFF!important;color:#30283D!important}
+    [role="option"], [data-baseweb="menu"] li, [role="option"] *, [data-baseweb="menu"] li *{color:#30283D!important}
     [role="option"]:hover{background:#EEE8F5!important}
+    .stButton>button,.stDownloadButton>button{color:#30283D!important}
+    [data-testid="stAlert"] *, [data-testid="stNotification"] *{color:inherit}
+    [data-testid="stStatusWidget"] *{color:#30283D!important}
     </style>"""
 st.markdown(theme_css, unsafe_allow_html=True)
 
@@ -132,6 +157,29 @@ def get_grade(pd_value):
 
 def money(value):
     return f"Rs. {value:,.0f}"
+
+def annual_rate_for_grade(grade):
+    """Indicative fixed annual rate: 1Y KIBOR offer + VEYRA risk premium."""
+    return KIBOR_1Y_OFFER + RISK_PREMIUMS.get(grade, RISK_PREMIUMS["E"])
+
+def monthly_installment(principal, annual_rate, months):
+    """Reducing-balance EMI calculation."""
+    if months <= 0:
+        return 0.0
+    monthly_rate = annual_rate / 1200
+    if monthly_rate == 0:
+        return principal / months
+    factor = (1 + monthly_rate) ** months
+    return principal * monthly_rate * factor / (factor - 1)
+
+def lender_owns_allocation(item):
+    if item.get("lender_id") is not None:
+        return item.get("lender_id") == st.session_state.lender_id
+    # Backward compatibility for allocations created before lender IDs were added.
+    return item.get("lender", "Lender") == st.session_state.lender_name
+
+def borrower_owns_application(app):
+    return app.get("borrower_id", "BORROWER-001") == st.session_state.borrower_id
 
 def heading(label, title, description=""):
     st.markdown(f'<p class="section-label">{label}</p>', unsafe_allow_html=True)
@@ -206,11 +254,20 @@ with st.sidebar:
     page = st.radio("NAVIGATION", pages, key=f"nav_{role}")
 
     st.divider()
-    if role == "Lender":
+    if role == "Borrower":
+        st.session_state.borrower_id = st.text_input(
+            "Demo borrower account ID", value=st.session_state.borrower_id,
+            help="Prototype account identifier used to keep borrower applications separate in this session. This is not secure login authentication."
+        ).strip() or "BORROWER-001"
+    elif role == "Lender":
         st.session_state.lender_name = st.text_input(
             "Lender display name", value=st.session_state.lender_name,
-            help="A display name for allocations recorded in this platform session."
+            help="Display name for this lender profile."
         )
+        st.session_state.lender_id = st.text_input(
+            "Demo lender account ID", value=st.session_state.lender_id,
+            help="Use a different account ID for each demo lender to keep portfolios separate. This is not secure login authentication."
+        ).strip() or "LENDER-001"
 
     st.divider()
     with st.expander("Backup & Restore", expanded=False):
@@ -219,7 +276,9 @@ with st.sidebar:
             "created_at": datetime.now().isoformat(timespec="seconds"),
             "applications": st.session_state.applications,
             "investments": st.session_state.investments,
-            "lender_name": st.session_state.lender_name
+            "lender_name": st.session_state.lender_name,
+            "lender_id": st.session_state.lender_id,
+            "borrower_id": st.session_state.borrower_id
         }
         backup_bytes = json.dumps(backup_payload, indent=2, ensure_ascii=False).encode("utf-8")
         st.download_button(
@@ -255,6 +314,8 @@ with st.sidebar:
                 st.session_state.applications = apps
                 st.session_state.investments = investments
                 st.session_state.lender_name = str(payload.get("lender_name", "Lender"))
+                st.session_state.lender_id = str(payload.get("lender_id", "LENDER-001"))
+                st.session_state.borrower_id = str(payload.get("borrower_id", "BORROWER-001"))
                 st.session_state.latest_assessment = None
                 st.success("Backup restored successfully.")
                 st.rerun()
@@ -270,12 +331,13 @@ with st.sidebar:
 # ==================================================
 
 if role == "Borrower":
+    st.caption(f"Demo borrower account: {st.session_state.borrower_id}. Only applications assigned to this demo ID are shown in Borrower Space.")
 
     if page == "Dashboard":
         st.markdown('<div class="hero-title">Your ambition.<br>Our intelligence.</div>', unsafe_allow_html=True)
         st.markdown('<div class="hero-subtitle">A financing experience designed around your business, its needs and its financial profile.</div>', unsafe_allow_html=True)
 
-        mine = st.session_state.applications
+        mine = [a for a in st.session_state.applications if borrower_owns_application(a)]
         st.markdown("### Your financing overview")
         c1, c2, c3 = st.columns(3)
         c1.metric("Applications submitted", len(mine))
@@ -370,6 +432,12 @@ if role == "Borrower":
                     loan_amount = st.number_input("Requested financing amount (Rs.)", min_value=1000, value=int(resume_app.get("amount", 100000)) if resume_app else 100000, step=5000, help="The total amount your business is requesting through VEYRA.")
 
                 loan_purpose = st.selectbox("Purpose of financing", ["Inventory", "Equipment", "Business expansion", "Working capital", "Technology", "Other"], index=["Inventory", "Equipment", "Business expansion", "Working capital", "Technology", "Other"].index(resume_app["purpose"]) if resume_app and resume_app.get("purpose") in ["Inventory", "Equipment", "Business expansion", "Working capital", "Technology", "Other"] else 0)
+                preferred_term_months = st.selectbox(
+                    "Preferred repayment duration", REPAYMENT_TERMS,
+                    index=REPAYMENT_TERMS.index(resume_app.get("preferred_term_months", 12)) if resume_app and resume_app.get("preferred_term_months", 12) in REPAYMENT_TERMS else 2,
+                    format_func=lambda x: f"{x} months",
+                    help="Your preferred repayment period. The lender can review and agree on the final duration."
+                )
 
                 if application_mode == "Advanced application":
                     st.divider()
@@ -414,11 +482,12 @@ if role == "Borrower":
                     dscr = (operating_surplus / existing_debt) if existing_debt > 0 else None
                     base_app = {
                         "id": resume_app["id"] if resume_app else str(uuid4())[:8],
+                        "borrower_id": resume_app.get("borrower_id", st.session_state.borrower_id) if resume_app else st.session_state.borrower_id,
                         "business": business_name.strip(), "legal_structure": legal_structure,
                         "structure_detail": structure_detail, "owner_count": int(owner_count), "registration_status": registration_status,
                         "category": category, "city": city, "business_age": int(business_age),
                         "owner_drawings": int(owner_drawings), "amount": int(loan_amount),
-                        "purpose": loan_purpose, "revenue": int(monthly_revenue),
+                        "purpose": loan_purpose, "preferred_term_months": int(preferred_term_months), "revenue": int(monthly_revenue),
                         "expenses": int(monthly_expenses), "debt": int(existing_debt),
                         "cash_flow": int(cash_flow), "operating_surplus": int(operating_surplus),
                         "dscr": dscr
@@ -474,10 +543,11 @@ if role == "Borrower":
 
     elif page == "My Financing":
         heading("BORROWER SPACE", "My financing", "Follow the progress of your financing requests.")
-        if not st.session_state.applications:
+        borrower_apps = [a for a in st.session_state.applications if borrower_owns_application(a)]
+        if not borrower_apps:
             st.info("You have not submitted an application yet. Start from Apply for Financing.")
         else:
-            for app in st.session_state.applications:
+            for app in borrower_apps:
                 allocated = total_allocated(app["id"])
                 remaining = max(app["amount"] - allocated, 0)
                 with st.expander(f"{app['business']} · {app['status']}", expanded=True):
@@ -487,6 +557,7 @@ if role == "Borrower":
                     c3.metric("Still to fund", money(remaining))
                     st.progress(min(allocated / app["amount"], 1.0))
                     st.write(f"**Legal structure:** {app['legal_structure']} · **Purpose:** {app['purpose']}")
+                    st.write(f"**Preferred repayment duration:** {app.get('preferred_term_months', 12)} months (subject to lender agreement)")
                     if app.get("pd") is not None:
                         st.write(f"**Risk grade:** {app['grade']} · **Default probability:** {app['pd']:.1%}")
                     else:
@@ -496,15 +567,27 @@ if role == "Borrower":
                             st.session_state["nav_Borrower"] = "Apply for Financing"
                             st.rerun()
                     st.write(f"**Application status:** {app['status']}")
+                    related_allocations = [i for i in st.session_state.investments if i["application_id"] == app["id"]]
+                    if related_allocations:
+                        st.subheader("Lender allocations and proposed repayment terms")
+                        repayment_rows = [{
+                            "Lender": i.get("lender", "Lender"),
+                            "Allocated (Rs.)": i["amount"],
+                            "Annual rate": f"{i.get('annual_rate', annual_rate_for_grade(i.get('grade', app.get('grade', 'E')))):.2f}%",
+                            "Duration": f"{i.get('term_months', 12)} months",
+                            "Estimated monthly instalment": money(i.get("monthly_installment", monthly_installment(i["amount"], annual_rate_for_grade(i.get('grade', app.get('grade', 'E'))), i.get('term_months', 12))))
+                        } for i in related_allocations]
+                        st.dataframe(pd.DataFrame(repayment_rows), hide_index=True, use_container_width=True)
                     st.caption("Allocation records in this prototype do not represent a transfer of money or a binding financing agreement.")
 
     elif page == "Credit Intelligence":
         heading("BORROWER CREDIT PROFILE", "Understand your credit assessment",
                 "Review your risk result and the factors VEYRA currently records.")
-        if not st.session_state.applications:
+        borrower_apps = [a for a in st.session_state.applications if borrower_owns_application(a)]
+        if not borrower_apps:
             st.info("Submit a financing application to view its assessment.")
         else:
-            for app in reversed(st.session_state.applications):
+            for app in reversed(borrower_apps):
                 label = f"{app['business']} · Grade {app['grade']}" if app.get("pd") is not None else f"{app['business']} · Assessment pending"
                 with st.expander(label, expanded=(app == st.session_state.applications[-1])):
                     if app.get("pd") is None:
@@ -522,11 +605,12 @@ if role == "Borrower":
 # ==================================================
 
 elif role == "Lender":
+    st.caption(f"Demo lender account: {st.session_state.lender_id}. My Portfolio shows allocations recorded under this account ID.")
 
     if page == "Dashboard":
         st.markdown('<div class="hero-title">Make informed<br>funding decisions.</div>', unsafe_allow_html=True)
         st.markdown('<div class="hero-subtitle">Explore business financing requests, understand borrower risk and monitor your allocations.</div>', unsafe_allow_html=True)
-        lender_allocations = [i for i in st.session_state.investments if i["lender"] == st.session_state.lender_name]
+        lender_allocations = [i for i in st.session_state.investments if lender_owns_allocation(i)]
         total = sum(i["amount"] for i in lender_allocations)
         c1, c2, c3 = st.columns(3)
         c1.metric("Your total allocations", money(total))
@@ -545,6 +629,19 @@ elif role == "Lender":
     elif page == "Marketplace":
         heading("LENDER MARKETPLACE", "Explore financing opportunities",
                 "Review business information and risk indicators before deciding whether to allocate funds.")
+        st.info(
+            f"VEYRA sets indicative annual pricing using the 1-year KIBOR offer rate of {KIBOR_1Y_OFFER:.2f}% "
+            f"(SBP fixing dated {KIBOR_REFERENCE_DATE}) plus a grade-based risk premium. "
+            "Borrowers state a preferred duration; lenders can review and propose the final duration. "
+            "The platform calculates the instalment."
+        )
+        st.markdown("Source: [State Bank of Pakistan — KIBOR fixing, 16 December 2026](https://www.sbp.org.pk/assets/document/kibor-rates-16-december-2026.pdf)")
+        with st.expander("VEYRA indicative rate schedule"):
+            pricing_df = pd.DataFrame([
+                {"Risk grade": g, "Risk premium": f"+{RISK_PREMIUMS[g]:.2f}%", "Indicative annual rate": f"{annual_rate_for_grade(g):.2f}%"}
+                for g in ["A", "B", "C", "D", "E"]
+            ])
+            st.dataframe(pricing_df, hide_index=True, use_container_width=True)
         listings = [a for a in st.session_state.applications if a["status"] == "Listed"]
         if not listings:
             st.info("There are no active listings yet. A business application must be submitted and listed before it appears here.")
@@ -571,6 +668,7 @@ elif role == "Lender":
                     show_business_financials(app)
                     st.write(f"**Monthly owner / partner / company distributions:** {money(app['owner_drawings'])}")
                 st.caption("The credit model has not been validated for Pakistani SMEs. Use the displayed risk result as a prototype indicator, not a guarantee of repayment.")
+                annual_rate = annual_rate_for_grade(app["grade"])
                 allocation = st.number_input(
                     f"Your allocation (Rs.) — {app['business']}",
                     min_value=1,
@@ -579,46 +677,81 @@ elif role == "Lender":
                     step=1000,
                     key=f"allocate_{app['id']}"
                 )
+                st.markdown("**VEYRA indicative financing terms**")
+                rate_col, term_col, emi_col = st.columns(3)
+                rate_col.metric("Indicative annual rate", f"{annual_rate:.2f}%")
+                preferred_term = app.get("preferred_term_months", 12)
+                term_months = term_col.selectbox(
+                    "Proposed repayment duration", REPAYMENT_TERMS,
+                    index=REPAYMENT_TERMS.index(preferred_term) if preferred_term in REPAYMENT_TERMS else 2,
+                    format_func=lambda x: f"{x} months", key=f"term_{app['id']}"
+                )
+                estimated_emi = monthly_installment(allocation, annual_rate, term_months)
+                emi_col.metric("Estimated monthly instalment", money(estimated_emi))
+                st.caption(
+                    f"Rate = 1-year KIBOR offer ({KIBOR_1Y_OFFER:.2f}%, {KIBOR_REFERENCE_DATE}) + "
+                    f"Grade {app['grade']} risk premium ({RISK_PREMIUMS[app['grade']]:.2f}%). "
+                    "The benchmark and risk premium are fixed for this project snapshot. The repayment duration is agreed between borrower and lender."
+                )
                 if st.button("Allocate funds", key=f"allocate_btn_{app['id']}"):
                     st.session_state.investments.append({
                         "id": str(uuid4())[:8],
                         "application_id": app["id"],
                         "business": app["business"],
                         "lender": st.session_state.lender_name.strip() or "Lender",
+                        "lender_id": st.session_state.lender_id.strip() or "LENDER-001",
                         "amount": int(allocation),
-                        "grade": app["grade"]
+                        "grade": app["grade"],
+                        "annual_rate": float(annual_rate),
+                        "term_months": int(term_months),
+                        "monthly_installment": float(monthly_installment(int(allocation), annual_rate, int(term_months))),
+                        "kibor_offer": KIBOR_1Y_OFFER,
+                        "kibor_reference_date": KIBOR_REFERENCE_DATE
                     })
                     st.success("Allocation recorded in your portfolio.")
                     st.rerun()
 
     elif page == "My Portfolio":
         heading("LENDER SPACE", "My portfolio", "Track the businesses you have chosen to support.")
-        mine = [i for i in st.session_state.investments if i["lender"] == st.session_state.lender_name]
+        mine = [i for i in st.session_state.investments if lender_owns_allocation(i)]
         total = sum(i["amount"] for i in mine)
         c1, c2, c3 = st.columns(3)
         c1.metric("Total allocated", money(total))
         c2.metric("Allocations", len(mine))
         c3.metric("Businesses supported", len(set(i["business"] for i in mine)))
         if mine:
-            df = pd.DataFrame(mine)[["business", "amount", "grade"]].rename(columns={"business": "Business", "amount": "Allocated (Rs.)", "grade": "Risk grade"})
-            st.subheader("Your allocations")
+            portfolio_rows = [{
+                "Business": i["business"],
+                "Allocated (Rs.)": i["amount"],
+                "Risk grade": i.get("grade", "—"),
+                "Annual rate": f"{i.get('annual_rate', annual_rate_for_grade(i.get('grade', 'E'))):.2f}%",
+                "Duration": f"{i.get('term_months', 12)} months",
+                "Estimated monthly repayment (Rs.)": round(i.get("monthly_installment", monthly_installment(i["amount"], annual_rate_for_grade(i.get("grade", "E")), i.get("term_months", 12))))
+            } for i in mine]
+            df = pd.DataFrame(portfolio_rows)
+            st.subheader("Your allocations and indicative repayment terms")
             st.dataframe(df, hide_index=True, use_container_width=True)
             fig = px.pie(df, values="Allocated (Rs.)", names="Business", hole=0.55, title="Portfolio allocation distribution")
             st.plotly_chart(fig, use_container_width=True)
         else:
             st.info("Your portfolio is empty. Visit Marketplace to review businesses and record an allocation.")
         st.divider()
-        st.subheader("Repayment calculator")
+        st.subheader("VEYRA repayment calculator")
         principal = st.number_input("Financing amount (Rs.)", min_value=1000, value=20000, step=1000)
-        annual_rate = st.slider("Annual rate (%)", 0.0, 30.0, 15.0)
-        months = st.slider("Repayment duration (months)", 3, 36, 12)
-        monthly_rate = annual_rate / 1200
-        if monthly_rate > 0:
-            payment = principal * monthly_rate * (1 + monthly_rate) ** months / ((1 + monthly_rate) ** months - 1)
-        else:
-            payment = principal / months
-        st.metric("Indicative monthly instalment", money(payment))
-        st.caption("This calculator uses fixed monthly instalments. It is a planning tool, not a quoted financing offer or guaranteed lender return.")
+        calculator_grade = st.selectbox("Borrower risk grade", ["A", "B", "C", "D", "E"], index=2, key="calculator_grade")
+        annual_rate = annual_rate_for_grade(calculator_grade)
+        months = st.select_slider("Repayment duration (months)", options=REPAYMENT_TERMS, value=12, key="calculator_months")
+        payment = monthly_installment(principal, annual_rate, months)
+        total_repayment = payment * months
+        c1, c2, c3 = st.columns(3)
+        c1.metric("VEYRA annual rate", f"{annual_rate:.2f}%")
+        c2.metric("Monthly instalment", money(payment))
+        c3.metric("Total repayment", money(total_repayment))
+        st.caption(
+            f"Rate = 1-year KIBOR offer ({KIBOR_1Y_OFFER:.2f}%, {KIBOR_REFERENCE_DATE}) + "
+            f"Grade {calculator_grade} premium ({RISK_PREMIUMS[calculator_grade]:.2f}%). "
+            "Reducing-balance estimate with equal monthly instalments. The rate is fixed for this project snapshot; this is an illustration, not a binding offer."
+        )
 
     elif page == "Risk Insights":
         heading("LENDER INTELLIGENCE", "Compare borrower risk",
@@ -658,7 +791,7 @@ elif role == "Platform Administration":
         c1.metric("Borrower applications", len(apps))
         c2.metric("Funding requested", money(requested))
         c3.metric("Funds allocated", money(allocated))
-        c4.metric("Lender accounts represented", len(set(i["lender"] for i in allocations)))
+        c4.metric("Lender accounts represented", len(set(i.get("lender_id", i.get("lender", "Lender")) for i in allocations)))
         st.divider()
         st.subheader("Financing lifecycle")
         st.markdown("""
@@ -751,8 +884,8 @@ elif role == "Platform Administration":
         fig = px.bar(chart_data, x="Funding type", y="Amount (Rs.)", color="Funding type", title="Funding activity")
         st.plotly_chart(fig, use_container_width=True)
         if allocations:
-            lender_df = pd.DataFrame(allocations).groupby("lender", as_index=False)["amount"].sum()
-            lender_df = lender_df.rename(columns={"lender": "Lender", "amount": "Allocated (Rs.)"})
+            lender_df = pd.DataFrame(allocations).groupby(["lender_id", "lender"], as_index=False)["amount"].sum() if "lender_id" in pd.DataFrame(allocations).columns else pd.DataFrame(allocations).groupby("lender", as_index=False)["amount"].sum()
+            lender_df = lender_df.rename(columns={"lender_id": "Lender account ID", "lender": "Lender", "amount": "Allocated (Rs.)"})
             st.subheader("Lender participation")
             st.dataframe(lender_df, hide_index=True, use_container_width=True)
         st.subheader("Platform revenue model")
@@ -769,7 +902,7 @@ st.divider()
 st.markdown("<center><b>VEYRA</b> · Finance, reimagined.</center>", unsafe_allow_html=True)
 with st.expander("Platform information"):
     st.caption(
-        "This is a role-based platform prototype. Role selection is for demonstration and does not provide real account authentication or access control. "
+        "This is a role-based platform prototype. Demo borrower and lender account IDs separate records within the current session, but they are not secure login authentication or production access controls. "
         "Data is held in the current app session and may reset; use Backup & Restore to save and reload a JSON backup. Recorded allocations do not move real money, verify identity or create legally binding financing agreements. "
         "The current credit model uses historical consumer-credit data and has not been validated for Pakistani SMEs. A real-world launch would require local validation, "
         "secure user accounts, operational controls, legal agreements and regulatory authorization."
