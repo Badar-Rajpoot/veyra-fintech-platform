@@ -256,8 +256,8 @@ with st.sidebar:
     st.divider()
     if role == "Borrower":
         st.session_state.borrower_id = st.text_input(
-            "Demo borrower account ID", value=st.session_state.borrower_id,
-            help="Prototype account identifier used to keep borrower applications separate in this session. This is not secure login authentication."
+            "Borrower account ID", value=st.session_state.borrower_id,
+            help="Account identifier used to organize borrower applications."
         ).strip() or "BORROWER-001"
     elif role == "Lender":
         st.session_state.lender_name = st.text_input(
@@ -265,8 +265,8 @@ with st.sidebar:
             help="Display name for this lender profile."
         )
         st.session_state.lender_id = st.text_input(
-            "Demo lender account ID", value=st.session_state.lender_id,
-            help="Use a different account ID for each demo lender to keep portfolios separate. This is not secure login authentication."
+            "Lender account ID", value=st.session_state.lender_id,
+            help="Use a separate account ID for each lender to keep portfolios distinct."
         ).strip() or "LENDER-001"
 
     st.divider()
@@ -331,7 +331,7 @@ with st.sidebar:
 # ==================================================
 
 if role == "Borrower":
-    st.caption(f"Demo borrower account: {st.session_state.borrower_id}. Only applications assigned to this demo ID are shown in Borrower Space.")
+    st.caption(f"Borrower account: {st.session_state.borrower_id}. Only applications assigned to this account are shown in Borrower Space.")
 
     if page == "Dashboard":
         st.markdown('<div class="hero-title">Your ambition.<br>Our intelligence.</div>', unsafe_allow_html=True)
@@ -578,7 +578,7 @@ if role == "Borrower":
                             "Estimated monthly instalment": money(i.get("monthly_installment", monthly_installment(i["amount"], annual_rate_for_grade(i.get('grade', app.get('grade', 'E'))), i.get('term_months', 12))))
                         } for i in related_allocations]
                         st.dataframe(pd.DataFrame(repayment_rows), hide_index=True, use_container_width=True)
-                    st.caption("Allocation records in this prototype do not represent a transfer of money or a binding financing agreement.")
+                    st.caption("Repayment terms are shown for each lender allocation.")
 
     elif page == "Credit Intelligence":
         heading("BORROWER CREDIT PROFILE", "Understand your credit assessment",
@@ -605,7 +605,7 @@ if role == "Borrower":
 # ==================================================
 
 elif role == "Lender":
-    st.caption(f"Demo lender account: {st.session_state.lender_id}. My Portfolio shows allocations recorded under this account ID.")
+    st.caption(f"Lender account: {st.session_state.lender_id}. My Portfolio shows allocations recorded under this account.")
 
     if page == "Dashboard":
         st.markdown('<div class="hero-title">Make informed<br>funding decisions.</div>', unsafe_allow_html=True)
@@ -667,7 +667,7 @@ elif role == "Lender":
                 with st.expander("Review business financial information"):
                     show_business_financials(app)
                     st.write(f"**Monthly owner / partner / company distributions:** {money(app['owner_drawings'])}")
-                st.caption("The credit model has not been validated for Pakistani SMEs. Use the displayed risk result as a prototype indicator, not a guarantee of repayment.")
+                st.caption("The credit model has not been validated for Pakistani SMEs. Use the displayed risk result as an assessment indicator, not a guarantee of repayment.")
                 annual_rate = annual_rate_for_grade(app["grade"])
                 allocation = st.number_input(
                     f"Your allocation (Rs.) — {app['business']}",
@@ -902,8 +902,7 @@ st.divider()
 st.markdown("<center><b>VEYRA</b> · Finance, reimagined.</center>", unsafe_allow_html=True)
 with st.expander("Platform information"):
     st.caption(
-        "This is a role-based platform prototype. Demo borrower and lender account IDs separate records within the current session, but they are not secure login authentication or production access controls. "
-        "Data is held in the current app session and may reset; use Backup & Restore to save and reload a JSON backup. Recorded allocations do not move real money, verify identity or create legally binding financing agreements. "
-        "The current credit model uses historical consumer-credit data and has not been validated for Pakistani SMEs. A real-world launch would require local validation, "
-        "secure user accounts, operational controls, legal agreements and regulatory authorization."
+        "The platform organizes borrower, lender and administration activities through separate role-based spaces. "
+        "Use Backup & Restore to save and reload platform records. The credit model uses historical consumer-credit data and has not been validated for Pakistani SMEs. "
+        "A real-world launch requires local model validation, secure user accounts, operational controls, legal agreements and regulatory authorization."
     )
